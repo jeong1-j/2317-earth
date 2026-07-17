@@ -1,0 +1,1571 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>지구과학 법칙 기반 데이터 신뢰성 검증 파이프라인</title>
+<meta name="description" content="지오이드·단열선도·고지자기 데이터를 대상으로 통계 검증과 지구과학 법칙 검증을 비교하는 재현 가능한 검증 파이프라인"/>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#1c2430; --muted:#6b7684;
+  --line:#e5e8 ec; --line:#e6e9ee; --brand:#1f5fa8; --brand2:#0e7c66;
+  --accent:#c0392b; --warn:#c88a04; --ok:#1f9d55; --err:#c0392b;
+  --chipbg:#eef2f7; --shadow:0 1px 3px rgba(20,30,50,.07),0 6px 18px rgba(20,30,50,.05);
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:15px}
+header.site{background:linear-gradient(135deg,#12325a,#1f5fa8 60%,#0e7c66);color:#fff;padding:26px 20px 22px}
+header.site .wrap{max-width:1080px;margin:0 auto}
+header.site h1{margin:0 0 4px;font-size:23px;letter-spacing:-.3px}
+header.site .sub{opacity:.92;font-size:14.5px}
+header.site .meta{margin-top:10px;font-size:12.5px;opacity:.8}
+nav.tabs{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line);
+  box-shadow:var(--shadow)}
+nav.tabs .wrap{max-width:1080px;margin:0 auto;display:flex;gap:2px;overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:13px 16px;font-size:14px;color:var(--muted);
+  cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600}
+nav.tabs button:hover{color:var(--ink)}
+nav.tabs button.active{color:var(--brand);border-bottom-color:var(--brand)}
+main{max-width:1080px;margin:0 auto;padding:22px 20px 60px}
+section.tab{display:none;animation:fade .25s ease}
+section.tab.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+h2.sec{font-size:20px;margin:6px 0 4px;letter-spacing:-.3px}
+h3{font-size:16px;margin:26px 0 8px;padding-left:10px;border-left:4px solid var(--brand)}
+p.lead{color:var(--muted);margin:0 0 16px;max-width:70ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;
+  box-shadow:var(--shadow);margin:14px 0}
+.grid{display:grid;gap:14px}
+.grid.c2{grid-template-columns:1fr 1fr}
+.grid.c3{grid-template-columns:repeat(3,1fr)}
+.grid.c4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:820px){.grid.c2,.grid.c3,.grid.c4{grid-template-columns:1fr}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.stat .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.stat .v{font-size:26px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:13px;color:var(--muted);font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{background:#f0f3f7;color:#33404f;font-weight:700;border-bottom:2px solid var(--line)}
+tbody tr:hover{background:#fafbfc}
+td.num,th.num{font-variant-numeric:tabular-nums}
+.best{background:#e9f6ef;font-weight:700}
+.pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;font-weight:700}
+.pill.O{background:#e2f4ea;color:#137a45}
+.pill.X{background:#fdeaea;color:#b3271e}
+.pill.err{background:#fdeaea;color:#b3271e}
+.pill.warn{background:#fff5e0;color:#a4720a}
+.pill.pass{background:#e2f4ea;color:#137a45}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 2px;font-size:12.5px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:5px}
+.dot{width:10px;height:10px;border-radius:50%}
+.cttl{font-size:12.5px;font-weight:700;fill:#33404f}
+.cax{font-size:10px;fill:#8a94a2}
+.note{font-size:12.5px;color:var(--muted);background:#f4f7fa;border-left:3px solid var(--brand);
+  padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0}
+.note.warn{border-left-color:var(--warn);background:#fdf8ee}
+.note.ok{border-left-color:var(--ok);background:#eff8f2}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.controls label{font-size:13px;color:var(--muted)}
+button.act{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:8px 14px;
+  font-size:13.5px;font-weight:600;cursor:pointer}
+button.act:hover{background:#194e8c}
+button.ghost{background:#eef2f7;color:var(--ink)}
+input,select{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13.5px;background:#fff}
+code,.mono{font-family:var(--mono);font-size:12.5px}
+pre{background:#0f1b2d;color:#d6e2f0;padding:12px 14px;border-radius:10px;overflow:auto;font-size:12px;line-height:1.5}
+ul.flow{list-style:none;padding:0;margin:8px 0;display:flex;flex-wrap:wrap;gap:6px}
+ul.flow li{background:var(--chipbg);border-radius:20px;padding:5px 11px;font-size:12.5px}
+ul.flow li::after{content:"→";margin-left:8px;color:var(--muted)}
+ul.flow li:last-child::after{content:""}
+.kbd{font-family:var(--mono);background:#eef2f7;border:1px solid var(--line);border-bottom-width:2px;
+  border-radius:5px;padding:1px 6px;font-size:12px}
+.small{font-size:12.5px;color:var(--muted)}
+.tag{display:inline-block;background:var(--chipbg);color:#40506a;border-radius:6px;padding:2px 8px;font-size:11.5px;margin:2px 3px 2px 0}
+a{color:var(--brand)}
+.hr{height:1px;background:var(--line);margin:22px 0;border:0}
+
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <h1>지구과학 법칙을 활용한 데이터 신뢰성 검증 파이프라인</h1>
+    <div class="sub">지오이드고 지역 근사 · 단열선도 관측 · 고지자기(인도대륙 북상) 자료의 오차 탐지</div>
+    <div class="meta">전남과학고등학교 · 정여진 &nbsp;|&nbsp; 진로: MLOps 엔지니어 &nbsp;|&nbsp; 실측 EGM2008 API + 내장 샘플 · 재현성 시드 고정</div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <div class="wrap" id="tabnav">
+    <button data-tab="overview" class="active">개요</button>
+    <button data-tab="geoid">사례 A · 지오이드</button>
+    <button data-tab="sounding">사례 B · 단열선도</button>
+    <button data-tab="paleo">사례 C · 고지자기</button>
+    <button data-tab="dashboard">대시보드 · 재현성</button>
+  </div>
+</nav>
+
+<main>
+  <section class="tab active" id="overview"></section>
+  <section class="tab" id="geoid"></section>
+  <section class="tab" id="sounding"></section>
+  <section class="tab" id="paleo"></section>
+  <section class="tab" id="dashboard"></section>
+</main>
+
+<script>
+
+// ===== js/data/geoid_raw.js =====
+// ---------------------------------------------------------------------------
+// data/raw : 광주·전남 지역 EGM2008 지오이드고 실측 격자 (원본, 절대 수정 금지)
+// 출처: GeographicLib GeoidEval (EGM2008), https://geographiclib.sourceforge.io
+// datum: EGM2008 (WGS84 타원체 기준), unit: m
+// 관계식: h(타원체고) = H(정표고) + N(지오이드고)  → NOAA/NGS
+// 격자: 위도 34.3~35.5 (0.3° 간격), 경도 126.4~127.6 (0.3° 간격), 5x5 = 25점
+// 이 파일은 파이프라인의 재현 가능한 "기준값(ground truth)"으로 사용된다.
+// ---------------------------------------------------------------------------
+const GEOID_META = {
+  source: "GeographicLib GeoidEval",
+  model: "EGM2008",
+  datum: "WGS84",
+  unit: "m",
+  region: "Gwangju / Jeollanam-do, Republic of Korea",
+  fetched: "2026-07",
+  note: "각 점은 위경도 1점씩 CGI 조회로 취득. 소수 4자리."
+};
+
+// [위도, 경도, 지오이드고 N(m)]
+const GEOID_RAW = [
+  [34.3, 126.4, 24.0214], [34.3, 126.7, 24.7292], [34.3, 127.0, 25.4611], [34.3, 127.3, 26.2300], [34.3, 127.6, 26.9757],
+  [34.6, 126.4, 23.6939], [34.6, 126.7, 24.5433], [34.6, 127.0, 25.3683], [34.6, 127.3, 26.2132], [34.6, 127.6, 26.8710],
+  [34.9, 126.4, 23.4840], [34.9, 126.7, 24.3658], [34.9, 127.0, 25.5414], [34.9, 127.3, 26.4322], [34.9, 127.6, 26.9699],
+  [35.2, 126.4, 23.2240], [35.2, 126.7, 24.0929], [35.2, 127.0, 25.2121], [35.2, 127.3, 26.2321], [35.2, 127.6, 27.4138],
+  [35.5, 126.4, 23.1145], [35.5, 126.7, 23.8414], [35.5, 127.0, 24.9662], [35.5, 127.3, 25.7493], [35.5, 127.6, 27.0148],
+].map(([lat, lon, N], i) => ({
+  id: i + 1,
+  latitude: lat,
+  longitude: lon,
+  geoid_height: N,
+  region: "Jeollanam-do",
+  source: "GeoidEval/EGM2008",
+  unit: "m",
+  datum: "EGM2008",
+  data_version: "raw_v1",
+}));
+
+// 정규화 중심 (수치 안정성을 위해 위경도를 중심 기준 상대좌표로 변환할 때 사용)
+const CENTER = { lat: 34.9, lon: 127.0 };
+
+
+// ===== js/data/sounding_raw.js =====
+// ---------------------------------------------------------------------------
+// data/raw : 단열선도(라디오존데) 정상 자료 (IGRA 형식 모사, 재현 가능한 기준)
+// 형식 참고: NOAA IGRA (Integrated Global Radiosonde Archive)
+// 지위고도(geopotential_height)는 정역학(층후) 관계로 생성하여
+// 자료 자체가 물리적으로 일관되도록 구성 → 오류 주입 시 일관성이 깨진다.
+//   생성식: Δz = (Rd * Tv̄ / g) * ln(p_low / p_up),  Tv = T(1+0.608 w)
+//   (생성엔 가상온도 사용, 검증 규칙 D는 건조온도 근사 → 미소 잔차가 남아 현실적)
+// ---------------------------------------------------------------------------
+const Rd = 287.05;   // 건조공기 기체상수 J/(kg·K)
+const g0 = 9.80665;  // 중력가속도 m/s^2
+
+// 포화수증기압 (Magnus), T in °C -> hPa
+function esat(Tc) { return 6.112 * Math.exp((17.67 * Tc) / (Tc + 243.5)); }
+// 혼합비 w (kg/kg): 이슬점 Td로 실제 수증기압 e 산출
+function mixingRatio(Tc_dew, p_hPa) {
+  const e = esat(Tc_dew);
+  return (0.622 * e) / (p_hPa - e);
+}
+// 가상온도 (K)
+function virtualT(Tc, Td, p) {
+  const w = mixingRatio(Td, p);
+  return (Tc + 273.15) * (1 + 0.608 * w);
+}
+const SOUNDING_META = {
+  station_id: "47158",              // (예시) 광주 상층 관측소 코드
+  station_name: "Gwangju (예시)",
+  observation_time: "2026-07-15T00:00:00Z",
+  source: "합성(IGRA 형식) — 정역학 관계로 생성한 정상 자료",
+  unit: { pressure: "hPa", temperature: "degC", dewpoint: "degC", height: "m" },
+  quality: "clean_reference",
+};
+
+// 주요 기압면별 (기압 hPa, 기온 °C, 이슬점 °C) — 중위도 여름형 프로파일
+const LEVELS = [
+  { pressure: 1000, temperature: 25.0, dewpoint: 20.0 },
+  { pressure:  925, temperature: 20.5, dewpoint: 16.5 },
+  { pressure:  850, temperature: 16.0, dewpoint: 12.0 },
+  { pressure:  700, temperature:  6.5, dewpoint:  1.0 },
+  { pressure:  500, temperature: -6.5, dewpoint: -14.0 },
+  { pressure:  400, temperature: -16.0, dewpoint: -25.0 },
+  { pressure:  300, temperature: -32.0, dewpoint: -42.0 },
+  { pressure:  250, temperature: -42.0, dewpoint: -52.0 },
+  { pressure:  200, temperature: -54.0, dewpoint: -64.0 },
+  { pressure:  150, temperature: -62.0, dewpoint: -72.0 },
+  { pressure:  100, temperature: -70.0, dewpoint: -80.0 },
+];
+
+// 지위고도를 정역학(층후) 관계로 아래에서 위로 적분하여 생성
+function buildClean() {
+  const base = 110; // 1000 hPa 지위고도(m)
+  const out = [];
+  for (let i = 0; i < LEVELS.length; i++) {
+    const lv = LEVELS[i];
+    let z;
+    if (i === 0) z = base;
+    else {
+      const prev = LEVELS[i - 1], po = out[i - 1];
+      const TvMean = 0.5 * (virtualT(prev.temperature, prev.dewpoint, prev.pressure)
+                          + virtualT(lv.temperature, lv.dewpoint, lv.pressure));
+      const dz = (Rd * TvMean / g0) * Math.log(prev.pressure / lv.pressure);
+      z = po.geopotential_height + dz;
+    }
+    out.push({
+      level: i + 1,
+      pressure: lv.pressure,
+      geopotential_height: Math.round(z),
+      temperature: lv.temperature,
+      dewpoint: lv.dewpoint,
+      dewpoint_depression: +(lv.temperature - lv.dewpoint).toFixed(1),
+      unit_pressure: "hPa",
+      unit_temp: "degC",
+      quality_flag: "A",
+      data_version: "raw_v1",
+    });
+  }
+  return out;
+}
+const SOUNDING_RAW = buildClean();
+
+
+// ===== js/data/paleomag_raw.js =====
+// ---------------------------------------------------------------------------
+// data/raw : 고지자기 — 인도판(대표점)의 연대별 고지자기 복각 (재현 가능한 기준)
+// 지심축쌍극자(GAD) 가정:  tan(I) = 2 tan(λ)   (I=복각, λ=고지위도)
+//   → 측정된 복각 I 로부터 고지위도 λ = atan( tan(I)/2 ) 복원.
+// 값 출처: 인도판 겉보기 극이동/고지위도 문헌값을 요약한 교육용 데이터.
+//   (인도는 백악기 남반구 고위도에서 신생대에 급속 북상하여 유라시아와 충돌)
+// ---------------------------------------------------------------------------
+const PALEO_META = {
+  plate: "Indian Plate (대표점)",
+  model: "GAD (Geocentric Axial Dipole)",
+  relation: "tan(I) = 2 tan(lat)",
+  unit: { age: "Ma", inclination: "deg", latitude: "deg(N+ / S-)" },
+  source: "교육용 요약(문헌 기반 고지위도)",
+  note: "복각 I 를 관측값으로 저장, 고지위도는 파이프라인이 복원.",
+};
+const DEG = Math.PI / 180;
+// GAD: 복각 -> 고지위도
+function latFromInclination(I_deg) {
+  return Math.atan(Math.tan(I_deg * DEG) / 2) / DEG;
+}
+// GAD: 고지위도 -> 복각
+function inclinationFromLat(lat_deg) {
+  return Math.atan(2 * Math.tan(lat_deg * DEG)) / DEG;
+}
+
+// 문헌 고지위도(λ, °) — 남반구는 음수
+const PALEOLAT = [
+  [140, -49.0], [120, -42.0], [100, -33.0], [80, -21.0], [71, -13.0],
+  [65, -6.0], [60, -1.0], [55, 5.0], [50, 11.0], [40, 17.0],
+  [30, 20.0], [20, 22.0], [10, 23.0], [0, 23.5],
+];
+
+// 관측 복각을 GAD로 산출해 원본 데이터 구성 (복각이 '관측값')
+const PALEO_RAW = PALEOLAT.map(([age, lat], i) => ({
+  id: i + 1,
+  age_ma: age,
+  inclination: +inclinationFromLat(lat).toFixed(1), // 관측 복각(deg)
+  paleolat_lit: lat,                                 // 참고: 문헌 고지위도
+  site: "IND",
+  unit_incl: "deg",
+  quality_flag: "A",
+  data_version: "raw_v1",
+}));
+const KM_PER_DEG = 111.19; // 위도 1° ≈ 111.19 km
+
+
+// ===== js/lib/stats.js =====
+// ---------------------------------------------------------------------------
+// lib/stats : 기초 통계 + 재현성을 위한 시드 고정 난수
+// 브라우저(<script type=module>)와 Node(테스트) 양쪽에서 동작하는 순수 함수.
+// ---------------------------------------------------------------------------
+function mean(a) {
+  if (!a.length) return NaN;
+  return a.reduce((s, x) => s + x, 0) / a.length;
+}
+function std(a) {
+  if (a.length < 2) return 0;
+  const m = mean(a);
+  return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1));
+}
+function quantile(arr, q) {
+  const a = [...arr].sort((x, y) => x - y);
+  const pos = (a.length - 1) * q;
+  const lo = Math.floor(pos), hi = Math.ceil(pos);
+  if (lo === hi) return a[lo];
+  return a[lo] + (a[hi] - a[lo]) * (pos - lo);
+}
+
+// 사분위수 범위(IQR) 기반 이상치 경계
+function iqrBounds(arr, k = 1.5) {
+  const q1 = quantile(arr, 0.25), q3 = quantile(arr, 0.75);
+  const iqr = q3 - q1;
+  return { q1, q3, iqr, lower: q1 - k * iqr, upper: q3 + k * iqr };
+}
+
+// z-점수
+function zScores(arr) {
+  const m = mean(arr), s = std(arr) || 1;
+  return arr.map((x) => (x - m) / s);
+}
+
+// --- 오차 지표 -----------------------------------------------------------
+function mae(actual, pred) {
+  return mean(actual.map((a, i) => Math.abs(a - pred[i])));
+}
+function rmse(actual, pred) {
+  return Math.sqrt(mean(actual.map((a, i) => (a - pred[i]) ** 2)));
+}
+function maxAbsErr(actual, pred) {
+  return Math.max(...actual.map((a, i) => Math.abs(a - pred[i])));
+}
+
+// --- 시드 고정 난수 (mulberry32): 같은 시드 → 같은 난수열 → 재현성 확보 ---
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s |= 0; s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// 정규분포 난수(Box-Muller), 시드 rng 사용
+function gaussian(rng, mu = 0, sigma = 1) {
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return mu + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+// 배열을 시드 rng로 섞기 (Fisher-Yates)
+function shuffle(arr, rng) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function round(x, n = 4) {
+  const p = 10 ** n;
+  return Math.round(x * p) / p;
+}
+
+
+// ===== js/lib/regression.js =====
+// ---------------------------------------------------------------------------
+// lib/regression : 최소제곱 다항 회귀 (평균 / 1차 평면 / 2차 곡면)
+//  + 무작위 K-겹 교차검증, 공간 분리(서→동) 검증
+// 지오이드고 N 을 위경도(중심 기준 상대좌표)의 낮은 차수 다항식으로 근사.
+// ---------------------------------------------------------------------------
+
+// 점 -> 설계행렬 한 행(피처 벡터). model: 'mean' | 'plane' | 'quad'
+function features(pt, model, center = CENTER) {
+  const f = (pt.latitude - center.lat);   // φ' (위도 상대)
+  const l = (pt.longitude - center.lon);  // λ' (경도 상대)
+  if (model === "mean") return [1];
+  if (model === "plane") return [1, f, l];
+  if (model === "quad") return [1, f, l, f * f, f * l, l * l];
+  throw new Error("unknown model: " + model);
+}
+
+// 정규방정식 (XᵀX)β = Xᵀy 를 가우스 소거로 풂
+function solveNormal(X, y) {
+  const n = X[0].length;
+  const A = Array.from({ length: n }, () => new Array(n).fill(0));
+  const b = new Array(n).fill(0);
+  for (let r = 0; r < X.length; r++) {
+    for (let i = 0; i < n; i++) {
+      b[i] += X[r][i] * y[r];
+      for (let j = 0; j < n; j++) A[i][j] += X[r][i] * X[r][j];
+    }
+  }
+  // 가우스 소거 (부분 피벗)
+  for (let i = 0; i < n; i++) {
+    let piv = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[piv][i])) piv = r;
+    [A[i], A[piv]] = [A[piv], A[i]];
+    [b[i], b[piv]] = [b[piv], b[i]];
+    const d = A[i][i] || 1e-12;
+    for (let j = i; j < n; j++) A[i][j] /= d;
+    b[i] /= d;
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const factor = A[r][i];
+      for (let j = i; j < n; j++) A[r][j] -= factor * A[i][j];
+      b[r] -= factor * b[i];
+    }
+  }
+  return b; // 계수 β
+}
+function fit(points, model, center = CENTER) {
+  const X = points.map((p) => features(p, model, center));
+  const y = points.map((p) => p.geoid_height);
+  const beta = solveNormal(X, y);
+  const predict = (pt) => features(pt, model, center).reduce((s, v, i) => s + v * beta[i], 0);
+  return { model, beta, predict, center };
+}
+
+// 전체 적합(in-sample) 오차
+function evaluate(points, fitted) {
+  const actual = points.map((p) => p.geoid_height);
+  const pred = points.map((p) => fitted.predict(p));
+  return {
+    MAE: mae(actual, pred),
+    RMSE: rmse(actual, pred),
+    MAXAE: maxAbsErr(actual, pred),
+    residuals: points.map((p, i) => ({ ...p, pred: pred[i], residual: actual[i] - pred[i] })),
+  };
+}
+
+// 무작위 K-겹 교차검증 (시드 고정)
+function kfoldCV(points, model, k = 5, seed = 2317) {
+  const rng = makeRng(seed);
+  const shuffled = shuffle(points, rng);
+  const folds = Array.from({ length: k }, () => []);
+  shuffled.forEach((p, i) => folds[i % k].push(p));
+  const actual = [], pred = [];
+  for (let i = 0; i < k; i++) {
+    const test = folds[i];
+    const train = folds.filter((_, j) => j !== i).flat();
+    if (train.length < features(train[0], model).length) continue;
+    const f = fit(train, model);
+    test.forEach((p) => { actual.push(p.geoid_height); pred.push(f.predict(p)); });
+  }
+  return { MAE: mae(actual, pred), RMSE: rmse(actual, pred), MAXAE: maxAbsErr(actual, pred), n: actual.length };
+}
+
+// 공간 분리 검증: 서쪽(경도 <= 분할선)으로 학습, 동쪽으로 예측
+function spatialCV(points, model, splitLon = CENTER.lon) {
+  const train = points.filter((p) => p.longitude <= splitLon);
+  const test = points.filter((p) => p.longitude > splitLon);
+  const f = fit(train, model);
+  const actual = test.map((p) => p.geoid_height);
+  const pred = test.map((p) => f.predict(p));
+  return {
+    MAE: mae(actual, pred), RMSE: rmse(actual, pred), MAXAE: maxAbsErr(actual, pred),
+    nTrain: train.length, nTest: test.length,
+    testResiduals: test.map((p, i) => ({ ...p, pred: pred[i], residual: actual[i] - pred[i] })),
+  };
+}
+
+// 세 모델 x (in-sample / 무작위CV / 공간CV) 비교표
+function compareModels(points, seed = 2317) {
+  const models = ["mean", "plane", "quad"];
+  return models.map((m) => {
+    const f = fit(points, m);
+    const insample = evaluate(points, f);
+    const rcv = kfoldCV(points, m, 5, seed);
+    const scv = spatialCV(points, m);
+    return {
+      model: m,
+      beta: f.beta,
+      inMAE: insample.MAE, inRMSE: insample.RMSE, inMAX: insample.MAXAE,
+      cvMAE: rcv.MAE, cvRMSE: rcv.RMSE,
+      spMAE: scv.MAE, spRMSE: scv.RMSE, spMAX: scv.MAXAE,
+    };
+  });
+}
+
+
+// ===== js/lib/geoid.js =====
+// ---------------------------------------------------------------------------
+// lib/geoid : 사례연구 A - 지오이드 좌표/메타데이터 오류 주입 + 검증 규칙
+// 통계 검증만으로는 못 잡는 "값은 평범하지만 기준·단위가 틀린" 오류를
+// 지구과학/좌표 지식 기반 규칙으로 잡아내는 것이 핵심.
+// ---------------------------------------------------------------------------
+
+// 주입할 오류 유형 정의(재현성을 위해 대상 id를 시드로 선택)
+const GEOID_ERROR_TYPES = [
+  "LATLON_SWAP",    // 위경도 순서 뒤바꿈
+  "LAT_RANGE",      // 위도 범위 초과 (예: 135)
+  "UNIT_CM",        // m 값을 cm로 저장 (x100)
+  "DATUM_MISSING",  // 지오이드 모델(datum) 정보 삭제
+  "DEG_AS_RAD",     // 도(deg)를 라디안 값으로 입력 (35 -> 0.61)
+  "MISSING",        // 지오이드고 결측
+  "DUPLICATE",      // 동일 지점 중복
+  "OUTLIER",        // 지오이드고에 +100m
+];
+
+// 원본을 복제하고 지정 개수만큼 오류를 주입. 주입 위치를 기록해 재현 가능.
+function injectGeoidErrors(raw, seed = 2317, perType = 1) {
+  const rng = makeRng(seed);
+  const data = raw.map((r) => ({ ...r, data_version: "injected_v1" }));
+  const truth = []; // {index, type} 주입 기록(정답지)
+
+  const used = new Set();
+  const pick = () => {
+    let i, guard = 0;
+    do { i = Math.floor(rng() * raw.length); guard++; } while (used.has(i) && guard < 100);
+    used.add(i);
+    return i;
+  };
+
+  for (const type of GEOID_ERROR_TYPES) {
+    for (let c = 0; c < perType; c++) {
+      const i = pick();
+      const row = data[i];
+      switch (type) {
+        case "LATLON_SWAP": {
+          const t = row.latitude; row.latitude = row.longitude; row.longitude = t; break;
+        }
+        case "LAT_RANGE": row.latitude = 135.0; break;
+        case "UNIT_CM": row.geoid_height = row.geoid_height * 100; row.unit = "cm(미표기)"; break;
+        case "DATUM_MISSING": row.datum = ""; break;
+        case "DEG_AS_RAD":
+          row.latitude = +(row.latitude * Math.PI / 180).toFixed(4);
+          row.longitude = +(row.longitude * Math.PI / 180).toFixed(4); break;
+        case "MISSING": row.geoid_height = null; break;
+        case "DUPLICATE": {
+          const dup = { ...row, id: data.length + 1 };
+          data.push(dup);
+          truth.push({ id: dup.id, index: i, type });
+          continue;
+        }
+        case "OUTLIER": row.geoid_height = row.geoid_height + 100; break;
+      }
+      truth.push({ id: row.id, index: i, type });
+    }
+  }
+  return { data, truth };
+}
+
+// --- 검증 규칙 (물리/좌표 지식 기반) --------------------------------------
+// 반환: {id, rule, severity, message} 목록. severity: ERROR | WARNING
+function validateGeoid(data, opts = {}) {
+  const findings = [];
+  const seen = new Map();
+  const heights = data.map((d) => d.geoid_height).filter((x) => x != null && !Number.isNaN(x));
+  const hMean = heights.reduce((s, x) => s + x, 0) / (heights.length || 1);
+  const hStd = Math.sqrt(heights.reduce((s, x) => s + (x - hMean) ** 2, 0) / (heights.length || 1)) || 1;
+
+  for (const d of data) {
+    const add = (rule, severity, message) => findings.push({ id: d.id, rule, severity, message });
+
+    // 규칙 1: 위도 범위
+    if (d.latitude == null || d.latitude < -90 || d.latitude > 90)
+      add("LAT_RANGE", "ERROR", `위도 ${d.latitude} 는 -90~90 범위를 벗어남`);
+    // 규칙 2: 경도 범위
+    if (d.longitude == null || d.longitude < -180 || d.longitude > 180)
+      add("LON_RANGE", "ERROR", `경도 ${d.longitude} 는 -180~180 범위를 벗어남`);
+    // 규칙 3: 도/라디안 혼동 — 조사 영역은 위도 30~40도인데 값이 |x|<1.6 이면 라디안 의심
+    if (d.latitude != null && Math.abs(d.latitude) < 1.6 && Math.abs(d.longitude) < 3.2)
+      add("DEG_AS_RAD", "ERROR", `위경도(${d.latitude}, ${d.longitude})가 라디안 값으로 의심됨(도 단위 아님)`);
+    // 규칙 4: 위경도 순서 뒤바뀜 — 이 지역은 위도<경도(위도35, 경도127)여야 정상
+    if (d.latitude != null && d.longitude != null &&
+        d.latitude > 90 === false && d.longitude >= 90 && d.longitude <= 140 &&
+        d.latitude >= 120)
+      add("LATLON_SWAP", "ERROR", `위도>120: 위경도 순서 뒤바뀜 의심`);
+    if (d.latitude != null && d.longitude != null && d.latitude > 90)
+      add("LATLON_SWAP", "ERROR", `위도 ${d.latitude} > 90: 위경도 순서/범위 오류`);
+    // 규칙 5: 단위 검사 — 이 지역 EGM2008 지오이드고는 대략 20~30m. 수백 이상이면 cm 의심
+    if (d.geoid_height != null && Math.abs(d.geoid_height) > 200)
+      add("UNIT_CM", "ERROR", `지오이드고 ${d.geoid_height} 는 m 범위(20~30) 밖 — cm 등 단위 오류 의심`);
+    // 규칙 6: datum(모델) 메타데이터 누락
+    if (!d.datum || d.datum === "")
+      add("DATUM_MISSING", "WARNING", `지오이드 모델(datum) 정보 없음 — 기준 불명확`);
+    // 규칙 7: 결측
+    if (d.geoid_height == null || Number.isNaN(d.geoid_height))
+      add("MISSING", "WARNING", `지오이드고 결측`);
+    // 규칙 8: 중복 지점
+    const key = `${d.latitude},${d.longitude}`;
+    if (seen.has(key)) add("DUPLICATE", "WARNING", `동일 좌표(${key}) 중복`);
+    else seen.set(key, d.id);
+    // 규칙 9: 지역 물리 범위 — 광주·전남 EGM2008 지오이드고는 약 20~30m.
+    //         이 대역을 크게 벗어나면(주변 지점 대비 과다) 검토 대상.
+    if (d.geoid_height != null && !Number.isNaN(d.geoid_height) &&
+        Math.abs(d.geoid_height) <= 200 && (d.geoid_height < 15 || d.geoid_height > 35))
+      add("RANGE_OUTLIER", "WARNING", `지오이드고 ${d.geoid_height}m 는 지역 물리 범위(약 20~30m) 밖 — 주변 대비 과다`);
+    // 규칙 10: 통계적 이상치(±4σ) — 통계 검증(비교용)
+    if (d.geoid_height != null && Math.abs((d.geoid_height - hMean) / hStd) > 4)
+      add("STAT_OUTLIER", "WARNING", `지오이드고가 평균에서 4σ 이상 벗어남(검토 필요)`);
+  }
+  return findings;
+}
+
+// 통계 검증만: ±kσ 이상치 탐지 (물리/좌표 지식 미사용, 비교용 baseline)
+function validateGeoidStatOnly(data, k = 3) {
+  const heights = data.map((d) => d.geoid_height).filter((x) => x != null && !Number.isNaN(x));
+  const m = heights.reduce((s, x) => s + x, 0) / (heights.length || 1);
+  const sd = Math.sqrt(heights.reduce((s, x) => s + (x - m) ** 2, 0) / (heights.length || 1)) || 1;
+  const findings = [];
+  for (const d of data) {
+    if (d.geoid_height == null || Number.isNaN(d.geoid_height)) {
+      findings.push({ id: d.id, rule: "MISSING", severity: "WARNING", message: "결측(통계 불가)" });
+      continue;
+    }
+    if (Math.abs((d.geoid_height - m) / sd) > k)
+      findings.push({ id: d.id, rule: "STAT_OUTLIER", severity: "WARNING", message: `${k}σ 초과` });
+  }
+  return findings;
+}
+
+
+// ===== js/lib/sounding.js =====
+// ---------------------------------------------------------------------------
+// lib/sounding : 사례연구 B - 단열선도 오류 주입 + V1/V2/V3 검증기
+//   V1 = 형식·통계 검증만
+//   V2 = 지구과학(물리) 법칙 검증만
+//   V3 = 형식·통계·물리 통합
+// 핵심: "값 자체는 평범하지만 물리적으로 모순인" 오류(이슬점>기온, Pa/hPa 혼합,
+//        순서 뒤바뀜)는 통계로는 못 잡고 물리 규칙으로 잡힌다.
+// ---------------------------------------------------------------------------
+const SOUNDING_ERROR_TYPES = [
+  { key: "UNIT_PRESSURE", label: "기압 단위(Pa/hPa 혼합)" },
+  { key: "TD_GT_T",       label: "기온·이슬점 열 교환" },
+  { key: "TEMP_SPIKE",    label: "한 고도 비정상 기온(+15℃)" },
+  { key: "MISSING_LEVEL", label: "기압면 결측(700hPa)" },
+  { key: "DUP_LEVEL",     label: "기압면 중복(850hPa)" },
+  { key: "SYS_BIAS",      label: "계통 오차(모든 기온 +2℃)" },
+  { key: "NOISE",         label: "측정 잡음(±0.8℃)" },
+  { key: "ORDER",         label: "관측 순서 오류(고도 뒤바뀜)" },
+];
+
+// clean 프로파일 사본에 한 유형의 오류를 주입. truth: 이상 레벨/속성 라벨.
+function injectSoundingError(clean, type, seed = 2317) {
+  const rng = makeRng(seed);
+  let p = clean.map((r) => ({ ...r }));
+  const truth = { type, levels: [] };
+
+  switch (type) {
+    case "UNIT_PRESSURE": {
+      const i = 2; // 850 hPa
+      p[i].pressure = p[i].pressure * 100; // 85000 : Pa 값인데 라벨은 hPa로 잘못 기록
+      p[i].unit_pressure = "hPa"; // 단위 라벨은 정상처럼 보임 → 형식검증 통과
+      truth.levels.push(p[i].level); break;
+    }
+    case "TD_GT_T": {
+      p = p.map((r) => ({ ...r, temperature: r.dewpoint, dewpoint: r.temperature,
+        dewpoint_depression: +(r.dewpoint - r.temperature).toFixed(1) }));
+      truth.levels = p.map((r) => r.level); break; // 다수 레벨에서 이슬점>기온
+    }
+    case "TEMP_SPIKE": {
+      const i = 4; // 500 hPa
+      p[i].temperature = p[i].temperature + 15;
+      truth.levels.push(p[i].level); break;
+    }
+    case "MISSING_LEVEL": {
+      const i = p.findIndex((r) => r.pressure === 700);
+      truth.levels.push(p[i].level);
+      p[i] = { ...p[i], temperature: null, dewpoint: null, geopotential_height: null }; break;
+    }
+    case "DUP_LEVEL": {
+      const src = p.find((r) => r.pressure === 850);
+      p.splice(3, 0, { ...src, level: src.level }); // 850 중복 삽입
+      truth.levels.push(850); break;
+    }
+    case "SYS_BIAS": {
+      p = p.map((r) => ({ ...r, temperature: r.temperature == null ? null : +(r.temperature + 2).toFixed(2) }));
+      truth.levels = p.map((r) => r.level); break;
+    }
+    case "NOISE": {
+      p = p.map((r) => ({ ...r, temperature: r.temperature == null ? null
+        : +(r.temperature + gaussian(rng, 0, 0.8)).toFixed(2) }));
+      truth.levels = p.map((r) => r.level); break;
+    }
+    case "ORDER": {
+      // 300과 500 위치를 바꿔 고도/기압 단조성 파괴
+      const a = p.findIndex((r) => r.pressure === 500);
+      const b = p.findIndex((r) => r.pressure === 300);
+      [p[a], p[b]] = [p[b], p[a]];
+      truth.levels.push(500, 300); break;
+    }
+  }
+  return { data: p, truth };
+}
+
+// ---- V1: 형식 + 통계 검증 ----------------------------------------------
+function validateV1(data) {
+  const f = [];
+  const req = ["pressure", "temperature", "dewpoint", "geopotential_height"];
+  // 형식: 필수 열/자료형/결측/중복
+  const seenP = new Set();
+  for (const r of data) {
+    for (const c of req)
+      if (r[c] === undefined) f.push({ level: r.level, rule: `MISSING_COL_${c}`, severity: "ERROR", by: "V1" });
+    if (r.temperature === null || r.dewpoint === null || r.geopotential_height === null)
+      f.push({ level: r.level, rule: "MISSING_VALUE", severity: "WARNING", by: "V1" });
+    if (r.unit_pressure === "(미표기)" || r.unit_pressure === undefined)
+      f.push({ level: r.level, rule: "UNIT_UNRECORDED", severity: "WARNING", by: "V1" });
+    if (seenP.has(r.pressure)) f.push({ level: r.level, rule: "DUP_LEVEL", severity: "WARNING", by: "V1" });
+    else seenP.add(r.pressure);
+  }
+  // 통계: 기온 IQR 이상치 + 앞뒤 급변
+  const temps = data.map((r) => r.temperature).filter((x) => x != null);
+  if (temps.length > 3) {
+    const b = iqrBounds(temps, 1.5);
+    for (const r of data)
+      if (r.temperature != null && (r.temperature < b.lower || r.temperature > b.upper))
+        f.push({ level: r.level, rule: "STAT_OUTLIER_T", severity: "WARNING", by: "V1" });
+  }
+  // 앞뒤 급변(연직 기온 변화가 비정상적으로 큼). 정상 대류권 기온감률로 생기는
+  // 자연스러운 변화(최대 ~16℃/층)는 넘기고, 그보다 큰 변화만 표시(>18℃).
+  for (let i = 1; i < data.length; i++) {
+    const a = data[i - 1], c = data[i];
+    if (a.temperature != null && c.temperature != null && Math.abs(c.temperature - a.temperature) > 18)
+      f.push({ level: c.level, rule: "STAT_JUMP_T", severity: "WARNING", by: "V1" });
+  }
+  return f;
+}
+
+// ---- V2: 지구과학(물리) 법칙 검증 --------------------------------------
+function validateV2(data, opts = {}) {
+  const dewTol = opts.dewTol ?? 0.5;        // 이슬점 허용 오차(측정오차 가정)
+  const thickTol = opts.thickTol ?? 120;    // 층후 잔차 허용(m)
+  const jumpTol = opts.jumpTol ?? 12;       // 급격 기온변화 경고(℃)
+  const f = [];
+
+  // 규칙 C: 기압 단위 — 일반 상층 기압은 대략 50~1050 hPa
+  for (const r of data)
+    if (r.pressure != null && (r.pressure > 1080 || r.pressure < 1))
+      f.push({ level: r.level, rule: "PRESSURE_UNIT", severity: "ERROR", by: "V2",
+        msg: `기압 ${r.pressure} 는 hPa 범위 밖 — Pa/hPa 혼합 의심` });
+
+  // 규칙 B: 이슬점 ≤ 기온 + 허용오차
+  for (const r of data)
+    if (r.temperature != null && r.dewpoint != null && r.dewpoint > r.temperature + dewTol)
+      f.push({ level: r.level, rule: "DEWPOINT_GT_TEMP", severity: "ERROR", by: "V2",
+        msg: `이슬점(${r.dewpoint}) > 기온(${r.temperature}) — 물리적으로 불가` });
+
+  // 규칙 A: 고도 증가 시 기압 감소 (순서 정렬 후 단조성 확인)
+  const withZ = data.filter((r) => r.geopotential_height != null && r.pressure != null);
+  for (let i = 1; i < withZ.length; i++) {
+    const a = withZ[i - 1], c = withZ[i];
+    if (c.geopotential_height > a.geopotential_height && c.pressure > a.pressure)
+      f.push({ level: c.level, rule: "PRES_HEIGHT_MONO", severity: "ERROR", by: "V2",
+        msg: `고도 증가에도 기압 증가 — 순서/단위 오류 의심` });
+  }
+
+  // 규칙 D: 정역학(층후) 잔차 — 관측 고도차 vs 건조근사 예상 고도차
+  for (let i = 1; i < data.length; i++) {
+    const a = data[i - 1], c = data[i];
+    if ([a.temperature, c.temperature, a.geopotential_height, c.geopotential_height, a.pressure, c.pressure]
+        .some((x) => x == null)) continue;
+    if (c.pressure >= a.pressure) continue; // 위로 갈 때만
+    const Tmean = 0.5 * (a.temperature + c.temperature) + 273.15; // 건조근사
+    const dzExp = (Rd * Tmean / g0) * Math.log(a.pressure / c.pressure);
+    const dzObs = c.geopotential_height - a.geopotential_height;
+    const resid = Math.abs(dzObs - dzExp);
+    if (resid > thickTol)
+      f.push({ level: c.level, rule: "HYPSOMETRIC_RESID", severity: "WARNING", by: "V2",
+        msg: `층후 잔차 ${resid.toFixed(0)}m > ${thickTol}m — 기압/기온/고도 중 오류 가능` });
+  }
+
+  // 규칙 E: 급격한 기온변화 → 오류 확정 아님, 검토(역전층 가능) WARNING
+  for (let i = 1; i < data.length; i++) {
+    const a = data[i - 1], c = data[i];
+    if (a.temperature != null && c.temperature != null && Math.abs(c.temperature - a.temperature) > jumpTol)
+      f.push({ level: c.level, rule: "TEMP_JUMP_REVIEW", severity: "WARNING", by: "V2",
+        msg: `인접층 기온 급변 — 역전층 여부 검토 필요` });
+  }
+  return f;
+}
+
+// ---- V3: 통합 (V1 + V2) -------------------------------------------------
+function validateV3(data, opts = {}) {
+  return [...validateV1(data), ...validateV2(data, opts)];
+}
+
+// clean 프로파일에 대한 오탐지(정상을 오류로) 개수 — 오탐지율 계산용
+function falsePositives(cleanData, validator, opts) {
+  return validator(cleanData, opts).filter((x) => x.severity === "ERROR").length;
+}
+
+// 대조군(clean) 대비 "새로 생긴" 지적만 오류 탐지로 인정 (정상 자료의 기본 경고는 제외)
+function newFindings(injectedFindings, cleanFindings) {
+  const base = new Set(cleanFindings.map((f) => `${f.rule}@${f.level}`));
+  return injectedFindings.filter((f) => !base.has(`${f.rule}@${f.level}`));
+}
+
+// 검증기 하나로 8개 오류유형을 각각 주입/평가 → 유형별 탐지 여부 + 탐지율
+function evaluateValidator(clean, validator, opts = {}, seed = 2317) {
+  const cleanFindings = validator(clean, opts);
+  const perType = SOUNDING_ERROR_TYPES.map((t) => {
+    const { data, truth } = injectSoundingError(clean, t.key, seed);
+    const nf = newFindings(validator(data, opts), cleanFindings);
+    const detected = nf.length > 0;
+    return { key: t.key, label: t.label, detected, hits: nf.length };
+  });
+  const rate = perType.filter((x) => x.detected).length / perType.length;
+  const fpError = cleanFindings.filter((x) => x.severity === "ERROR").length;
+  return { perType, detectionRate: rate, falsePositiveErrors: fpError };
+}
+
+// V1/V2/V3 세 검증기를 한 번에 비교
+function compareValidators(clean, opts = {}, seed = 2317) {
+  return {
+    V1: evaluateValidator(clean, validateV1, opts, seed),
+    V2: evaluateValidator(clean, validateV2, opts, seed),
+    V3: evaluateValidator(clean, validateV3, opts, seed),
+  };
+}
+
+
+// ===== js/lib/paleomag.js =====
+// ---------------------------------------------------------------------------
+// lib/paleomag : 사례연구 C - 고지자기 데이터 검증(인도판 북상 재구성)
+//  GAD로 복각→고지위도 복원, 연대 간 판이동 속도 계산, 물리/지질 규칙 검증.
+//  핵심: deg/rad 혼동·부호 오류·비현실 속도처럼 "값은 그럴듯하지만" 틀린 오류를
+//        통계로는 못 잡고 지구과학 법칙(범위·GAD·판속도)으로 잡는다.
+// ---------------------------------------------------------------------------
+const PALEO_ERROR_TYPES = [
+  { key: "INCL_RANGE", label: "복각 범위 초과(|I|>90°)" },
+  { key: "DEG_RAD",    label: "복각 도/라디안 혼동" },
+  { key: "SIGN_FLIP",  label: "반구 부호 오류" },
+  { key: "VELOCITY",   label: "비현실적 판이동 속도" },
+  { key: "OUTLIER",    label: "고지위도 이상값" },
+  { key: "MISSING",    label: "복각 결측" },
+  { key: "DUPLICATE",  label: "연대 중복" },
+  { key: "NOISE",      label: "측정 잡음(±2°)" },
+];
+
+// 복각 -> 고지위도 복원 + 연대별 북상 속도(cm/yr)
+function reconstruct(rows) {
+  const valid = rows.filter((r) => r.inclination != null && !Number.isNaN(r.inclination))
+    .slice().sort((a, b) => b.age_ma - a.age_ma); // 과거→현재
+  const out = valid.map((r) => ({ ...r, paleolat: latFromInclination(r.inclination) }));
+  for (let i = 1; i < out.length; i++) {
+    const dt = out[i - 1].age_ma - out[i].age_ma; // Myr (양수)
+    const dLat = out[i].paleolat - out[i - 1].paleolat; // °
+    const km = dLat * KM_PER_DEG;
+    out[i].velocity_cm_yr = dt > 0 ? +((km / dt) * 0.1).toFixed(2) : null; // km/Myr→cm/yr
+  }
+  return out;
+}
+
+// 오류 주입 (연대별 복각/위도 라벨 대상). truth: 이상 id.
+function injectPaleoError(raw, type, seed = 2317) {
+  const rng = makeRng(seed);
+  let p = raw.map((r) => ({ ...r }));
+  const truth = { type, ids: [] };
+  const idx = (age) => p.findIndex((r) => r.age_ma === age);
+
+  switch (type) {
+    case "INCL_RANGE": { const i = idx(100); p[i].inclination = 120; truth.ids.push(p[i].id); break; }
+    case "DEG_RAD": { // 복각을 라디안 값으로 (예: -52.4° → -0.915)
+      const i = idx(100); p[i].inclination = +(p[i].inclination * DEG).toFixed(3); truth.ids.push(p[i].id); break;
+    }
+    case "SIGN_FLIP": { const i = idx(80); p[i].inclination = -p[i].inclination; truth.ids.push(p[i].id); break; }
+    case "VELOCITY": { // 65Ma 위도를 크게 북상시켜 비현실 속도 유발
+      const i = idx(65); p[i].inclination = 60; truth.ids.push(p[i].id); break; // 큰 +복각 → 급북상
+    }
+    case "OUTLIER": { const i = idx(30); p[i].inclination = 80; truth.ids.push(p[i].id); break; }
+    case "MISSING": { const i = idx(50); p[i].inclination = null; truth.ids.push(p[i].id); break; }
+    case "DUPLICATE": { const i = idx(20); p.splice(i, 0, { ...p[i], id: p.length + 1 }); truth.ids.push(p[i].id); break; }
+    case "NOISE": { p = p.map((r) => ({ ...r, inclination: r.inclination == null ? null
+      : +(r.inclination + (rng() * 4 - 2)).toFixed(2) })); truth.ids = p.map((r) => r.id); break; }
+  }
+  return { data: p, truth };
+}
+
+// --- 통계 검증만 (복각/위도 z-점수 이상치) : 비교용 baseline -------------
+function validatePaleoStat(rows, k = 2.5) {
+  const inc = rows.map((r) => r.inclination).filter((x) => x != null && !Number.isNaN(x));
+  const m = mean(inc), s = std(inc) || 1;
+  const f = [];
+  for (const r of rows) {
+    if (r.inclination == null || Number.isNaN(r.inclination)) {
+      f.push({ id: r.id, rule: "MISSING", severity: "WARNING", by: "STAT" }); continue;
+    }
+    if (Math.abs((r.inclination - m) / s) > k)
+      f.push({ id: r.id, rule: "STAT_OUTLIER", severity: "WARNING", by: "STAT" });
+  }
+  return f;
+}
+
+// --- 지구과학/지질 법칙 검증 --------------------------------------------
+function validatePaleoLaw(rows, opts = {}) {
+  const vmax = opts.vmax ?? 25;     // 판이동 상한(cm/yr) — 현실적으로 ~20 이하
+  const f = [];
+  const seen = new Set();
+
+  // 범위/단위/결측/중복
+  for (const r of rows) {
+    if (r.inclination == null || Number.isNaN(r.inclination)) {
+      f.push({ id: r.id, rule: "MISSING", severity: "WARNING", by: "LAW" }); continue;
+    }
+    if (Math.abs(r.inclination) > 90)
+      f.push({ id: r.id, rule: "INCL_RANGE", severity: "ERROR", by: "LAW",
+        msg: `복각 ${r.inclination}° 는 |I|≤90° 위배` });
+    // deg/rad 혼동 : 이 데이터의 복각은 수십°인데 |I|<1.6 이면 라디안 의심
+    if (Math.abs(r.inclination) > 0 && Math.abs(r.inclination) < 1.6)
+      f.push({ id: r.id, rule: "DEG_RAD", severity: "ERROR", by: "LAW",
+        msg: `복각 ${r.inclination} 가 라디안 값으로 의심됨(도 단위 아님)` });
+    const key = r.age_ma;
+    if (seen.has(key)) f.push({ id: r.id, rule: "DUP_AGE", severity: "WARNING", by: "LAW" });
+    else seen.add(key);
+  }
+
+  // 판이동 속도(GAD 복원 위도 기반)
+  const rec = reconstruct(rows);
+  for (const r of rec) {
+    if (r.velocity_cm_yr != null && Math.abs(r.velocity_cm_yr) > vmax)
+      f.push({ id: r.id, rule: "PLATE_VELOCITY", severity: "ERROR", by: "LAW",
+        msg: `판이동 속도 ${r.velocity_cm_yr} cm/yr > ${vmax} — 비현실적` });
+  }
+
+  // 부호/GAD 일관성 : 관측 복각 부호와 인접 구간 추세의 급반전(부호 오류 신호)
+  const rec2 = rec;
+  for (let i = 1; i < rec2.length - 1; i++) {
+    const prev = rec2[i - 1].paleolat, cur = rec2[i].paleolat, next = rec2[i + 1].paleolat;
+    // 위도가 위→아래→위(또는 반대)로 급반전하면 부호/이상 의심
+    if ((cur - prev) * (next - cur) < 0 && Math.abs(cur - prev) > 15 && Math.abs(next - cur) > 15)
+      f.push({ id: rec2[i].id, rule: "LAT_REVERSAL", severity: "WARNING", by: "LAW",
+        msg: `고지위도 추세 급반전 — 부호/이상값 검토 필요` });
+  }
+  return f;
+}
+
+// 통합(통계+법칙)
+function validatePaleoAll(rows, opts = {}) {
+  return [...validatePaleoStat(rows), ...validatePaleoLaw(rows, opts)];
+}
+
+// clean 대비 새 지적만 인정하는 유형별 평가
+function newF(inj, base) {
+  const b = new Set(base.map((f) => `${f.rule}@${f.id}`));
+  return inj.filter((f) => !b.has(`${f.rule}@${f.id}`));
+}
+function evaluatePaleo(raw, validator, opts = {}, seed = 2317) {
+  const base = validator(raw, opts);
+  const perType = PALEO_ERROR_TYPES.map((t) => {
+    const { data } = injectPaleoError(raw, t.key, seed);
+    const nf = newF(validator(data, opts), base);
+    return { key: t.key, label: t.label, detected: nf.length > 0, hits: nf.length };
+  });
+  return { perType, detectionRate: perType.filter((x) => x.detected).length / perType.length };
+}
+function comparePaleo(raw, opts = {}, seed = 2317) {
+  return {
+    STAT: evaluatePaleo(raw, validatePaleoStat, {}, seed),
+    LAW: evaluatePaleo(raw, validatePaleoLaw, opts, seed),
+    ALL: evaluatePaleo(raw, validatePaleoAll, opts, seed),
+  };
+}
+
+
+// ===== js/lib/charts.js =====
+// ---------------------------------------------------------------------------
+// lib/charts : 의존성 없는 인라인 SVG 차트 (산점도/오차지도/막대/선)
+// 외부 라이브러리 없이 문자열 SVG를 생성해 innerHTML으로 삽입.
+// ---------------------------------------------------------------------------
+const NS = 'xmlns="http://www.w3.org/2000/svg"';
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+// 값 -> 색 (파랑=낮음, 빨강=높음) 발산 팔레트
+function heatColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  const stops = [[49, 84, 155], [116, 173, 209], [235, 235, 235], [244, 165, 130], [202, 0, 32]];
+  const x = t * (stops.length - 1);
+  const i = Math.floor(x), f = x - i;
+  const a = stops[i], b = stops[Math.min(i + 1, stops.length - 1)];
+  const c = a.map((v, k) => Math.round(v + (b[k] - v) * f));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+// 오차/값 지도: points [{longitude, latitude, value}] -> 색 격자
+function mapSVG(points, { w = 420, h = 360, title = "", unit = "", diverging = false, symmetric = false } = {}) {
+  const lons = points.map((p) => p.longitude), lats = points.map((p) => p.latitude);
+  const vals = points.map((p) => p.value);
+  const lo = Math.min(...lons), hi = Math.max(...lons);
+  const la = Math.min(...lats), lb = Math.max(...lats);
+  let vmin = Math.min(...vals), vmax = Math.max(...vals);
+  if (symmetric) { const m = Math.max(Math.abs(vmin), Math.abs(vmax)); vmin = -m; vmax = m; }
+  const pad = 46;
+  const sx = (lon) => pad + ((lon - lo) / (hi - lo || 1)) * (w - pad - 20);
+  const sy = (lat) => (h - pad) - ((lat - la) / (lb - la || 1)) * (h - pad - 24);
+  let s = `<svg ${NS} viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(title)}">`;
+  s += `<text x="${w / 2}" y="16" text-anchor="middle" class="cttl">${esc(title)}</text>`;
+  const r = 15;
+  for (const p of points) {
+    const t = (p.value - vmin) / (vmax - vmin || 1);
+    s += `<rect x="${sx(p.longitude) - r}" y="${sy(p.latitude) - r}" width="${2 * r}" height="${2 * r}" rx="3" fill="${heatColor(t)}" stroke="#fff" stroke-width="0.6"><title>${p.latitude},${p.longitude}: ${p.value.toFixed(3)}${unit}</title></rect>`;
+  }
+  // 축
+  s += `<line x1="${pad}" y1="${h - pad}" x2="${w - 20}" y2="${h - pad}" stroke="#888"/>`;
+  s += `<line x1="${pad}" y1="24" x2="${pad}" y2="${h - pad}" stroke="#888"/>`;
+  s += `<text x="${w / 2}" y="${h - 8}" text-anchor="middle" class="cax">경도 (°E)</text>`;
+  s += `<text x="14" y="${h / 2}" text-anchor="middle" class="cax" transform="rotate(-90 14 ${h / 2})">위도 (°N)</text>`;
+  // 색범례
+  s += legend(vmin, vmax, unit, w - 150, 26);
+  s += `</svg>`;
+  return s;
+}
+function legend(vmin, vmax, unit, x, y) {
+  let s = `<g>`;
+  for (let i = 0; i < 20; i++) s += `<rect x="${x + i * 6}" y="${y}" width="6" height="8" fill="${heatColor(i / 19)}"/>`;
+  s += `<text x="${x}" y="${y + 20}" class="cax">${vmin.toFixed(1)}</text>`;
+  s += `<text x="${x + 120}" y="${y + 20}" text-anchor="end" class="cax">${vmax.toFixed(1)}${unit}</text></g>`;
+  return s;
+}
+
+// 산점도 + 옵션 곡선 : series [{x,y}], line [{x,y}]
+function scatterSVG(series, { w = 420, h = 300, title = "", xlab = "", ylab = "", line = null, invertY = false } = {}) {
+  const xs = series.map((p) => p.x), ys = series.map((p) => p.y);
+  let allY = [...ys]; if (line) allY = allY.concat(line.map((p) => p.y));
+  let allX = [...xs]; if (line) allX = allX.concat(line.map((p) => p.x));
+  const xmin = Math.min(...allX), xmax = Math.max(...allX);
+  let ymin = Math.min(...allY), ymax = Math.max(...allY);
+  const padY = (ymax - ymin) * 0.08 || 1; ymin -= padY; ymax += padY;
+  const pad = 50;
+  const sx = (x) => pad + ((x - xmin) / (xmax - xmin || 1)) * (w - pad - 18);
+  const sy = (y) => invertY
+    ? 24 + ((y - ymin) / (ymax - ymin || 1)) * (h - pad - 24)
+    : (h - pad) - ((y - ymin) / (ymax - ymin || 1)) * (h - pad - 24);
+  let s = `<svg ${NS} viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(title)}">`;
+  s += `<text x="${w / 2}" y="15" text-anchor="middle" class="cttl">${esc(title)}</text>`;
+  s += `<line x1="${pad}" y1="${h - pad}" x2="${w - 12}" y2="${h - pad}" stroke="#888"/>`;
+  s += `<line x1="${pad}" y1="20" x2="${pad}" y2="${h - pad}" stroke="#888"/>`;
+  // grid + ticks
+  for (let i = 0; i <= 4; i++) {
+    const yy = 24 + (i / 4) * (h - pad - 24);
+    const val = invertY ? ymin + (i / 4) * (ymax - ymin) : ymax - (i / 4) * (ymax - ymin);
+    s += `<line x1="${pad}" y1="${yy}" x2="${w - 12}" y2="${yy}" stroke="#eee"/>`;
+    s += `<text x="${pad - 5}" y="${yy + 3}" text-anchor="end" class="cax">${val.toFixed(1)}</text>`;
+  }
+  if (line) {
+    const d = line.map((p, i) => `${i ? "L" : "M"}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(" ");
+    s += `<path d="${d}" fill="none" stroke="#c0392b" stroke-width="2"/>`;
+  }
+  for (const p of series) {
+    const col = p.color || "#2c6fbb";
+    s += `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="${p.r || 3.5}" fill="${col}" fill-opacity="0.85"><title>(${p.x}, ${p.y})</title></circle>`;
+  }
+  s += `<text x="${w / 2}" y="${h - 6}" text-anchor="middle" class="cax">${esc(xlab)}</text>`;
+  s += `<text x="12" y="${h / 2}" text-anchor="middle" class="cax" transform="rotate(-90 12 ${h / 2})">${esc(ylab)}</text>`;
+  s += `</svg>`;
+  return s;
+}
+
+// 그룹 막대 : groups [{label, values:[{name,value,color}]}]
+function groupedBarSVG(groups, { w = 440, h = 300, title = "", ylab = "", unit = "" } = {}) {
+  const allV = groups.flatMap((g) => g.values.map((v) => v.value));
+  const ymax = Math.max(...allV, 0.001) * 1.15;
+  const pad = 46, bw = (w - pad - 16) / groups.length;
+  const sy = (v) => (h - pad) - (v / ymax) * (h - pad - 26);
+  let s = `<svg ${NS} viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(title)}">`;
+  s += `<text x="${w / 2}" y="15" text-anchor="middle" class="cttl">${esc(title)}</text>`;
+  s += `<line x1="${pad}" y1="${h - pad}" x2="${w - 8}" y2="${h - pad}" stroke="#888"/>`;
+  s += `<line x1="${pad}" y1="20" x2="${pad}" y2="${h - pad}" stroke="#888"/>`;
+  for (let i = 0; i <= 4; i++) {
+    const yy = (h - pad) - (i / 4) * (h - pad - 26);
+    s += `<line x1="${pad}" y1="${yy}" x2="${w - 8}" y2="${yy}" stroke="#eee"/>`;
+    s += `<text x="${pad - 5}" y="${yy + 3}" text-anchor="end" class="cax">${((i / 4) * ymax).toFixed(2)}</text>`;
+  }
+  groups.forEach((g, gi) => {
+    const n = g.values.length, iw = (bw * 0.7) / n, x0 = pad + gi * bw + bw * 0.15;
+    g.values.forEach((v, vi) => {
+      const x = x0 + vi * iw;
+      s += `<rect x="${x.toFixed(1)}" y="${sy(v.value).toFixed(1)}" width="${(iw * 0.9).toFixed(1)}" height="${(h - pad - sy(v.value)).toFixed(1)}" fill="${v.color}"><title>${esc(v.name)}: ${v.value.toFixed(3)}${unit}</title></rect>`;
+    });
+    s += `<text x="${(pad + gi * bw + bw / 2).toFixed(1)}" y="${h - pad + 14}" text-anchor="middle" class="cax">${esc(g.label)}</text>`;
+  });
+  s += `</svg>`;
+  return s;
+}
+
+// 범례 칩
+function legendChips(items) {
+  return `<div class="legend">${items.map((i) => `<span class="chip"><span class="dot" style="background:${i.color}"></span>${esc(i.name)}</span>`).join("")}</div>`;
+}
+
+
+// ===== js/ui/app.js =====
+// ===========================================================================
+// app.js — UI 조립. 모든 계산은 lib/* 순수 함수로 수행(브라우저에서 재현).
+// ===========================================================================
+
+const $ = (s, r = document) => r.querySelector(s);
+const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const f3 = (x) => (x == null ? "–" : Number(x).toFixed(3));
+const f2 = (x) => (x == null ? "–" : Number(x).toFixed(2));
+const SEED = 2317;
+
+// 색상
+const C = { mean: "#8a94a2", plane: "#1f5fa8", quad: "#0e7c66", stat: "#c0392b", law: "#1f5fa8", all: "#0e7c66",
+  v1: "#c0392b", v2: "#1f5fa8", v3: "#0e7c66" };
+
+// --- 탭 전환 ---------------------------------------------------------------
+$("#tabnav").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("nav.tabs button").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll("section.tab").forEach((s) => s.classList.toggle("active", s.id === b.dataset.tab));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+// ===========================================================================
+// 개요
+// ===========================================================================
+function renderOverview() {
+  const geoidCmp = compareModels(GEOID_RAW, SEED);
+  const gStat = detectGeoid().stat, gKnow = detectGeoid().know;
+  const sv = compareValidators(SOUNDING_RAW, {}, SEED);
+  const pv = comparePaleo(PALEO_RAW, {}, SEED);
+  const el = $("#overview");
+  el.innerHTML = "";
+  el.appendChild(h(`<div>
+    <h2 class="sec">개요 — 통계 검증 vs 지구과학 법칙 검증</h2>
+    <p class="lead">핵심 질문: <b>지구과학 데이터에 오류가 섞였을 때, 통계만으로 찾는 것과 지구과학 법칙까지 적용해 찾는 것 중 무엇이 더 신뢰성이 높은가?</b>
+    세 종류의 실제 지구과학 자료에 오류를 직접 주입하고, 두 방식의 탐지 성능을 비교한다.</p>
+
+    <div class="grid c3">
+      <div class="stat"><div class="k">사례 A · 지오이드 오류탐지</div><div class="v">${gStat}/8 <small>→</small> ${gKnow}/8</div><div class="small">통계 → 좌표·물리 지식</div></div>
+      <div class="stat"><div class="k">사례 B · 단열선도 탐지율</div><div class="v">${f2(sv.V1.detectionRate)} <small>→</small> ${f2(sv.V3.detectionRate)}</div><div class="small">형식·통계(V1) → 통합(V3)</div></div>
+      <div class="stat"><div class="k">사례 C · 고지자기 탐지율</div><div class="v">${f2(pv.STAT.detectionRate)} <small>→</small> ${f2(pv.LAW.detectionRate)}</div><div class="small">통계 → 지구과학 법칙</div></div>
+    </div>
+
+    <div class="card">
+      <h3>탐구 흐름 (재현 가능한 파이프라인)</h3>
+      <ul class="flow">
+        <li>개념 학습</li><li>실제 자료 수집</li><li>정상 데이터</li><li>오류 주입</li>
+        <li>통계 검증</li><li>법칙 검증</li><li>성능 비교</li><li>실패 분석·기준 수정</li>
+        <li>버전 관리</li><li>재현성 확인</li>
+      </ul>
+      <div class="note">모든 난수는 시드 <span class="kbd">${SEED}</span> 로 고정되어, 같은 코드·데이터로 다시 실행하면 아래 모든 수치가 동일하게 재현된다.</div>
+    </div>
+
+    <div class="grid c2">
+      <div class="card">
+        <h3>세 사례가 공유하는 검증 3단계</h3>
+        <table>
+          <thead><tr><th>단계</th><th style="text-align:left">내용</th></tr></thead>
+          <tbody>
+            <tr><td>1 형식</td><td style="text-align:left">필수 열·자료형·단위 기록·결측·중복 (지식 미사용)</td></tr>
+            <tr><td>2 통계</td><td style="text-align:left">평균/IQR 이상치, 급변 → <b>검토 필요</b>로 표시(즉시 삭제 아님)</td></tr>
+            <tr><td>3 법칙</td><td style="text-align:left">좌표 범위·단위, 이슬점≤기온, 기압-고도, 층후식, GAD(tan I=2 tan λ), 판속도</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>왜 통계만으로는 부족한가</h3>
+        <p class="small">숫자의 크기가 비정상인 오류(예: +100 m 이상값)는 통계로 쉽게 잡힌다. 그러나
+        <b>값 자체는 평범하지만 기준·단위·물리 관계가 틀린 오류</b>는 통계 이상치 검사를 그대로 통과한다.</p>
+        <ul class="small" style="margin:6px 0 0 18px">
+          <li>위도 35°를 라디안 0.61 로 입력 → 숫자는 작아 이상치 아님, 좌표 범위 규칙이 잡음</li>
+          <li>기온·이슬점 열이 뒤바뀜 → 각 값은 정상 범위, 이슬점≤기온 규칙이 잡음</li>
+          <li>85000 Pa 를 hPa 로 오인 → 기압-고도 관계·범위 규칙이 잡음</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="note warn">가장 중요한 발견은 "완벽한 검증기"가 아니라 <b>한계</b>다 — 사례 B의 <b>계통 오차(모든 기온 +2℃)</b>는 통계·물리 모두 놓친다. 이는 같은 관측소 과거 자료와 비교하는 <b>시간적 검증</b>이 필요함을 보여주는 확장 지점이다.</p></div>
+  </div>`));
+}
+
+// ===========================================================================
+// 사례 A — 지오이드
+// ===========================================================================
+function detectGeoid(seed = SEED) {
+  const { data, truth } = injectGeoidErrors(GEOID_RAW, seed, 1);
+  const fs = new Set(validateGeoidStatOnly(data, 3).map((x) => x.id));
+  const ff = new Set(validateGeoid(data).map((x) => x.id));
+  const T = new Set(truth.map((t) => t.id));
+  const rows = truth.map((t) => ({ type: t.type, id: t.id, stat: fs.has(t.id), know: ff.has(t.id) }));
+  return { data, truth, rows,
+    stat: [...T].filter((id) => fs.has(id)).length,
+    know: [...T].filter((id) => ff.has(id)).length, total: T.size,
+    findings: validateGeoid(data) };
+}
+let geoidModel = "plane";
+function renderGeoid() {
+  const cmp = compareModels(GEOID_RAW, SEED);
+  const el = $("#geoid"); el.innerHTML = "";
+  el.appendChild(h(`<div>
+    <h2 class="sec">사례 A — 지오이드고 지역 근사와 오차 분석</h2>
+    <p class="lead">EGM2008(GeographicLib)에서 취득한 광주·전남 <b>${GEOID_RAW.length}점</b>의 지오이드고 N 을 기준값으로 두고,
+    위경도의 낮은 차수 다항식(평균·1차 평면·2차 곡면)으로 <b>지역 근사</b>한 뒤 근사식의 오차를 분석한다.
+    관계식 <span class="mono">h = H + N</span> (타원체고=정표고+지오이드고).</p>
+    <div id="g-models"></div>
+    <div id="g-maps"></div>
+    <div id="g-live"></div>
+    <div id="g-errors"></div>
+  </div>`));
+
+  // 모델 비교표
+  const best = (arr, key) => Math.min(...arr.map((r) => r[key]));
+  const mm = { mean: "모델0 평균", plane: "모델1 1차 평면", quad: "모델2 2차 곡면" };
+  const rowsHTML = cmp.map((r) => `<tr>
+    <td>${mm[r.model]}</td>
+    <td class="num ${r.inMAE === best(cmp, "inMAE") ? "best" : ""}">${f3(r.inMAE)}</td>
+    <td class="num">${f3(r.inRMSE)}</td>
+    <td class="num">${f3(r.inMAX)}</td>
+    <td class="num ${r.cvMAE === best(cmp, "cvMAE") ? "best" : ""}">${f3(r.cvMAE)}</td>
+    <td class="num ${r.spMAE === best(cmp, "spMAE") ? "best" : ""}">${f3(r.spMAE)}</td>
+    <td class="num">${f3(r.spMAX)}</td></tr>`).join("");
+  $("#g-models").appendChild(h(`<div class="card">
+    <h3>세 모델 × 세 평가방식 (단위 m)</h3>
+    <table>
+      <thead><tr><th>모델</th><th class="num">적합 MAE</th><th class="num">적합 RMSE</th><th class="num">적합 최대</th>
+      <th class="num">무작위CV MAE</th><th class="num">공간CV MAE</th><th class="num">공간CV 최대</th></tr></thead>
+      <tbody>${rowsHTML}</tbody>
+    </table>
+    <div class="note warn"><b>과적합의 증거:</b> 2차 곡면은 적합·무작위CV에서 최소 오차(MAE ${f3(cmp[2].inMAE)}, ${f3(cmp[2].cvMAE)})지만,
+    학습하지 않은 동쪽 지역을 예측하는 <b>공간분리 검증에서는 오히려 나빠진다</b>(MAE ${f3(cmp[2].spMAE)} &gt; 1차 평면 ${f3(cmp[1].spMAE)}).
+    무작위 분할은 가까운 점이 학습·검증에 함께 들어가 <b>데이터 누수</b>로 성능을 과대평가한다.</div>
+    <div class="small">1차 평면 계수 β = [${cmp[1].beta.map((b) => round(b, 3)).join(", ")}] &nbsp;·&nbsp; 중심 (φ₀,λ₀)=(${CENTER.lat}, ${CENTER.lon})</div>
+  </div>`));
+
+  // 지도들
+  const mapsWrap = h(`<div class="card"><h3>지오이드고 지도 · 근사 · 잔차</h3>
+    <div class="controls"><label>근사 모델</label>
+    <select id="g-model-sel"><option value="mean">모델0 평균</option><option value="plane" selected>모델1 1차 평면</option><option value="quad">모델2 2차 곡면</option></select>
+    <span class="small">지도의 각 칸은 격자점, 색은 값의 크기</span></div>
+    <div class="grid c3" id="g-map-grid"></div></div>`);
+  $("#g-maps").appendChild(mapsWrap);
+  drawGeoidMaps();
+  $("#g-model-sel").addEventListener("change", (e) => { geoidModel = e.target.value; drawGeoidMaps(); });
+
+  // 실시간 API
+  $("#g-live").appendChild(h(`<div class="card">
+    <h3>실시간 지오이드고 조회 (EGM2008 API)</h3>
+    <p class="small">서버리스 함수 <span class="mono">/api/geoid</span> 가 GeographicLib를 호출한다(CORS 회피). 실패 시 내장 격자의 근사식으로 폴백.</p>
+    <div class="controls">
+      <label>위도</label><input id="g-lat" value="35.16" size="7"/>
+      <label>경도</label><input id="g-lon" value="126.85" size="7"/>
+      <button class="act" id="g-go">조회</button>
+      <span id="g-live-out" class="small"></span>
+    </div></div>`));
+  $("#g-go").addEventListener("click", liveGeoid);
+
+  // 오류 주입·검증 비교
+  renderGeoidErrors();
+}
+function drawGeoidMaps() {
+  const grid = $("#g-map-grid"); grid.innerHTML = "";
+  const f = fit(GEOID_RAW, geoidModel);
+  const ev = evaluate(GEOID_RAW, f);
+  const truthPts = GEOID_RAW.map((p) => ({ longitude: p.longitude, latitude: p.latitude, value: p.geoid_height }));
+  const predPts = GEOID_RAW.map((p) => ({ longitude: p.longitude, latitude: p.latitude, value: f.predict(p) }));
+  const resPts = ev.residuals.map((p) => ({ longitude: p.longitude, latitude: p.latitude, value: p.residual }));
+  grid.appendChild(h(`<div>${mapSVG(truthPts, { title: "기준 지오이드고 N (EGM2008)", unit: "m" })}</div>`));
+  grid.appendChild(h(`<div>${mapSVG(predPts, { title: "근사 지오이드고 N̂", unit: "m" })}</div>`));
+  grid.appendChild(h(`<div>${mapSVG(resPts, { title: `잔차 (기준-근사) · MAE ${f3(ev.MAE)}m`, unit: "m", symmetric: true })}</div>`));
+}
+async function liveGeoid() {
+  const lat = parseFloat($("#g-lat").value), lon = parseFloat($("#g-lon").value);
+  const out = $("#g-live-out"); out.textContent = "조회 중…";
+  try {
+    const r = await fetch(`/api/geoid?lat=${lat}&lon=${lon}`);
+    const j = await r.json();
+    if (j.ok) { out.innerHTML = `EGM2008 N = <b>${j.geoid_height} m</b> <span class="pill pass">API</span>`; return; }
+    throw new Error(j.error || "실패");
+  } catch (e) {
+    const f = fit(GEOID_RAW, "quad");
+    const v = f.predict({ latitude: lat, longitude: lon });
+    out.innerHTML = `N ≈ <b>${v.toFixed(3)} m</b> <span class="pill warn">내장격자 근사(폴백)</span>`;
+  }
+}
+function renderGeoidErrors() {
+  const d = detectGeoid(SEED);
+  const label = { LATLON_SWAP: "위경도 순서 뒤바뀜", LAT_RANGE: "위도 범위 초과", UNIT_CM: "단위(cm) 오류",
+    DATUM_MISSING: "datum 정보 누락", DEG_AS_RAD: "도/라디안 혼동", MISSING: "지오이드고 결측",
+    DUPLICATE: "지점 중복", OUTLIER: "이상값(+100m)" };
+  const rows = d.rows.map((r) => `<tr><td>${label[r.type] || r.type}</td>
+    <td><span class="pill ${r.stat ? "O" : "X"}">${r.stat ? "O" : "X"}</span></td>
+    <td><span class="pill ${r.know ? "O" : "X"}">${r.know ? "O" : "X"}</span></td></tr>`).join("");
+  $("#g-errors").appendChild(h(`<div class="card">
+    <h3>오류 8종 주입 → 통계 검증 vs 좌표·물리 지식 검증</h3>
+    <div class="grid c2" style="align-items:start">
+      <table>
+        <thead><tr><th>주입 오류</th><th>통계(±3σ)</th><th>지식 규칙</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><th>탐지 합계</th><th>${d.stat}/${d.total}</th><th>${d.know}/${d.total}</th></tr></tfoot>
+      </table>
+      <div>
+        <div class="note">통계 이상치 검사는 <b>숫자가 큰</b> 오류(단위·이상값)만 잡는다(${d.stat}/${d.total}).
+        좌표 범위·단위·datum·중복 규칙을 더하면 <b>${d.know}/${d.total}</b> 을 잡는다.</div>
+        <div class="note ok">위도 35°를 라디안 0.61 로 잘못 넣으면 숫자가 작아 통계로는 정상처럼 보이지만,
+        "위도 30~40° 지역인데 |위도|&lt;1.6" 규칙이 즉시 <b>ERROR</b>로 잡아낸다.</div>
+      </div>
+    </div>
+  </div>`));
+}
+
+// ===========================================================================
+// 사례 B — 단열선도
+// ===========================================================================
+let soundErr = "TD_GT_T";
+function renderSounding() {
+  const cmp = compareValidators(SOUNDING_RAW, {}, SEED);
+  const el = $("#sounding"); el.innerHTML = "";
+  el.appendChild(h(`<div>
+    <h2 class="sec">사례 B — 단열선도 관측 자료의 물리 법칙 검증</h2>
+    <p class="lead">IGRA 형식의 정상 라디오존데 프로파일(관측소 ${SOUNDING_META.station_id}, ${SOUNDING_RAW.length}개 기압면)을 정역학 관계로 생성해
+    <b>물리적으로 일관된</b> 기준을 만든 뒤, 8종 오류를 주입하고 세 검증기(V1 형식·통계 / V2 물리법칙 / V3 통합)를 비교한다.</p>
+    <div class="grid c3">
+      <div class="stat"><div class="k">V1 형식·통계 탐지율</div><div class="v">${f2(cmp.V1.detectionRate)}</div></div>
+      <div class="stat"><div class="k">V2 물리법칙 탐지율</div><div class="v">${f2(cmp.V2.detectionRate)}</div></div>
+      <div class="stat"><div class="k">V3 통합 탐지율</div><div class="v">${f2(cmp.V3.detectionRate)}</div></div>
+    </div>
+    <div id="s-table"></div>
+    <div id="s-inject"></div>
+    <div id="s-profile"></div>
+  </div>`));
+
+  // 유형별 탐지표
+  const rows = SOUNDING_ERROR_TYPES.map((t, i) => {
+    const g = (v) => cmp[v].perType[i].detected;
+    return `<tr><td>${t.label}</td>
+      <td><span class="pill ${g("V1") ? "O" : "X"}">${g("V1") ? "O" : "X"}</span></td>
+      <td><span class="pill ${g("V2") ? "O" : "X"}">${g("V2") ? "O" : "X"}</span></td>
+      <td><span class="pill ${g("V3") ? "O" : "X"}">${g("V3") ? "O" : "X"}</span></td></tr>`;
+  }).join("");
+  $("#s-table").appendChild(h(`<div class="card">
+    <h3>오류 유형별 탐지 (대조군 대비 새 지적만 인정)</h3>
+    <div class="grid c2" style="align-items:start">
+      <table>
+        <thead><tr><th>오류 유형</th><th>V1</th><th>V2</th><th>V3</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><th>탐지율</th><th>${f2(cmp.V1.detectionRate)}</th><th>${f2(cmp.V2.detectionRate)}</th><th>${f2(cmp.V3.detectionRate)}</th></tr></tfoot>
+      </table>
+      <div>
+        <div class="note ok"><b>물리법칙이 유일하게 잡는 오류:</b> 기압 단위(Pa/hPa) 혼합, 기온·이슬점 열 교환 — 값 자체는 정상 범위라 통계가 놓친다.</div>
+        <div class="note"><b>형식검증이 유일하게 잡는 오류:</b> 기압면 결측·중복 — 물리 규칙은 값이 없으면 검사 자체를 못 한다. 그래서 <b>통합(V3)</b>이 가장 높다.</div>
+        <div class="note warn"><b>둘 다 놓치는 오류:</b> 계통 오차(모든 기온 +2℃). 개별 값·관계 모두 정상처럼 보인다 → <b>시간적(기후값) 검증</b> 필요.</div>
+      </div>
+    </div></div>`));
+
+  // 오류 주입 인터랙션
+  const sel = SOUNDING_ERROR_TYPES.map((t) => `<option value="${t.key}" ${t.key === soundErr ? "selected" : ""}>${t.label}</option>`).join("");
+  $("#s-inject").appendChild(h(`<div class="card">
+    <h3>오류를 골라 주입하고 검증 결과 보기</h3>
+    <div class="controls"><label>주입 오류</label><select id="s-sel">${sel}</select>
+    <span class="small">V2(물리) 규칙: 기압-고도 단조, 이슬점≤기온+0.5, 기압범위, 층후식 잔차, 급변(역전층 경고)</span></div>
+    <div id="s-inject-out"></div></div>`));
+  $("#s-sel").addEventListener("change", (e) => { soundErr = e.target.value; drawSoundInject(); });
+  drawSoundInject();
+
+  // 정상 프로파일 단열선도(T-logP 유사) 산점도
+  const tSeries = SOUNDING_RAW.map((r) => ({ x: r.temperature, y: r.pressure }));
+  const tdSeries = SOUNDING_RAW.map((r) => ({ x: r.dewpoint, y: r.pressure, color: "#0e7c66" }));
+  const chart = scatterSVG([...tSeries.map((p) => ({ ...p, color: "#c0392b" })), ...tdSeries],
+    { title: "정상 단열선도 (기온 빨강 · 이슬점 초록)", xlab: "온도 (℃)", ylab: "기압 (hPa, 위=고공)", invertY: true, h: 320 });
+  $("#s-profile").appendChild(h(`<div class="card"><h3>정상 프로파일과 물리 일관성</h3>
+    <div class="grid c2"><div>${chart}${legendChips([{ name: "기온", color: "#c0392b" }, { name: "이슬점", color: "#0e7c66" }])}</div>
+    <div><table><thead><tr><th class="num">기압</th><th class="num">고도</th><th class="num">기온</th><th class="num">이슬점</th></tr></thead>
+    <tbody>${SOUNDING_RAW.map((r) => `<tr><td class="num">${r.pressure}</td><td class="num">${r.geopotential_height}</td><td class="num">${r.temperature}</td><td class="num">${r.dewpoint}</td></tr>`).join("")}</tbody></table>
+    <div class="small">지위고도는 층후식 Δz=(R_d T̄_v/g)·ln(p₁/p₂)로 생성 → 자료 자체가 정역학적으로 일관.</div></div></div></div>`));
+}
+function drawSoundInject() {
+  const { data, truth } = injectSoundingError(SOUNDING_RAW, soundErr, SEED);
+  const f1 = validateV1(data), f2v = validateV2(data), f3 = validateV3(data);
+  const flagged = (fs, lv) => fs.filter((x) => x.level === lv);
+  const rows = data.map((r) => {
+    const isErr = truth.levels.includes(r.level);
+    const v2f = flagged(f2v, r.level);
+    const sev = v2f.find((x) => x.severity === "ERROR") ? "err" : (v2f.length || flagged(f1, r.level).length ? "warn" : "pass");
+    const badge = v2f.length ? `<span class="pill ${sev}">${v2f[0].rule}</span>` :
+      (flagged(f1, r.level).length ? `<span class="pill warn">${flagged(f1, r.level)[0].rule}</span>` : `<span class="pill pass">PASS</span>`);
+    return `<tr style="${isErr ? "background:#fff6f4" : ""}"><td class="num">${r.pressure ?? "–"}</td>
+      <td class="num">${r.temperature ?? "–"}</td><td class="num">${r.dewpoint ?? "–"}</td>
+      <td class="num">${r.geopotential_height ?? "–"}</td><td>${badge}</td></tr>`;
+  }).join("");
+  const msgs = [...new Set(f2v.filter((x) => x.msg).map((x) => `[${x.severity}] ${x.msg}`))].slice(0, 6);
+  const out = $("#s-inject-out"); out.innerHTML = "";
+  out.appendChild(h(`<div class="grid c2" style="align-items:start">
+    <table><thead><tr><th class="num">기압</th><th class="num">기온</th><th class="num">이슬점</th><th class="num">고도</th><th>검증</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <div><div class="small">주입 위치는 붉은 배경. 물리 규칙 판정:</div>
+    ${msgs.length ? msgs.map((m) => `<div class="note ${m.includes("ERROR") ? "warn" : ""}">${m}</div>`).join("") : `<div class="note ok">이 검증기로는 새 지적이 없음(예: 계통오차).</div>`}
+    </div></div>`));
+}
+
+// ===========================================================================
+// 사례 C — 고지자기
+// ===========================================================================
+let paleoErr = "DEG_RAD";
+function renderPaleo() {
+  const rec = reconstruct(PALEO_RAW);
+  const cmp = comparePaleo(PALEO_RAW, {}, SEED);
+  const el = $("#paleo"); el.innerHTML = "";
+  el.appendChild(h(`<div>
+    <h2 class="sec">사례 C — 고지자기와 인도대륙의 북상</h2>
+    <p class="lead">지심축쌍극자(GAD) 가정 <span class="mono">tan I = 2 tan λ</span> 로 관측 복각 I 에서 고지위도 λ 를 복원하고,
+    연대 간 위도 변화로 <b>판이동 속도</b>를 계산한다. 인도판은 백악기 남반구 고위도에서 신생대에 급속 북상해 유라시아와 충돌한다.</p>
+    <div class="grid c3">
+      <div class="stat"><div class="k">복원 고지위도 범위</div><div class="v">${rec[0].paleolat.toFixed(0)}° <small>→</small> ${rec[rec.length - 1].paleolat.toFixed(0)}°</div><div class="small">140 Ma(남) → 현재(북)</div></div>
+      <div class="stat"><div class="k">최대 북상 속도</div><div class="v">${Math.max(...rec.map((r) => r.velocity_cm_yr || 0)).toFixed(1)}<small> cm/yr</small></div><div class="small">백악기말~신생대초</div></div>
+      <div class="stat"><div class="k">통계 → 법칙 탐지율</div><div class="v">${f2(cmp.STAT.detectionRate)} <small>→</small> ${f2(cmp.LAW.detectionRate)}</div></div>
+    </div>
+    <div id="p-charts"></div>
+    <div id="p-table"></div>
+    <div id="p-inject"></div>
+  </div>`));
+
+  const latSeries = rec.map((r) => ({ x: r.age_ma, y: r.paleolat, color: r.paleolat >= 0 ? "#1f5fa8" : "#c0392b" }));
+  const latLine = rec.map((r) => ({ x: r.age_ma, y: r.paleolat }));
+  const velSeries = rec.filter((r) => r.velocity_cm_yr != null).map((r) => ({ x: r.age_ma, y: r.velocity_cm_yr }));
+  $("#p-charts").appendChild(h(`<div class="card"><h3>인도판 북상 재구성</h3>
+    <div class="grid c2">
+      <div>${scatterSVG(latSeries, { title: "연대별 고지위도 (적도=0)", xlab: "연대 (Ma, 과거→현재는 오른쪽으로 감소)", ylab: "고지위도 (°N)", line: latLine, h: 300 })}
+      <div class="small">음수=남반구. 약 50 Ma 전후 적도를 지나 북반구로 진입.</div></div>
+      <div>${scatterSVG(velSeries.map((p) => ({ ...p, color: "#0e7c66" })), { title: "판이동 속도", xlab: "연대 (Ma)", ylab: "속도 (cm/yr)", line: velSeries, h: 300 })}
+      <div class="small">충돌(~50 Ma) 이후 속도가 급감하는 실제 지질 경향이 나타남.</div></div>
+    </div></div>`));
+
+  $("#p-table").appendChild(h(`<div class="card"><h3>복원 표</h3>
+    <table><thead><tr><th class="num">연대(Ma)</th><th class="num">복각 I(°)</th><th class="num">복원 위도(°)</th><th class="num">속도(cm/yr)</th></tr></thead>
+    <tbody>${rec.map((r) => `<tr><td class="num">${r.age_ma}</td><td class="num">${r.inclination}</td><td class="num">${r.paleolat.toFixed(1)}</td><td class="num">${r.velocity_cm_yr ?? "–"}</td></tr>`).join("")}</tbody></table></div>`));
+
+  // 오류 주입
+  const sel = PALEO_ERROR_TYPES.map((t) => `<option value="${t.key}" ${t.key === paleoErr ? "selected" : ""}>${t.label}</option>`).join("");
+  $("#p-inject").appendChild(h(`<div class="card"><h3>오류 주입 → 통계 vs 지구과학 법칙</h3>
+    <div class="controls"><label>주입 오류</label><select id="p-sel">${sel}</select>
+    <span class="small">법칙 규칙: |I|≤90, deg/rad, 판속도≤25 cm/yr, GAD 부호 일관성</span></div>
+    <div id="p-inject-out"></div>
+    <div id="p-detect"></div></div>`));
+  $("#p-sel").addEventListener("change", (e) => { paleoErr = e.target.value; drawPaleoInject(); });
+  drawPaleoInject();
+
+  const rows = PALEO_ERROR_TYPES.map((t, i) => {
+    const g = (v) => cmp[v].perType[i].detected;
+    return `<tr><td>${t.label}</td>
+      <td><span class="pill ${g("STAT") ? "O" : "X"}">${g("STAT") ? "O" : "X"}</span></td>
+      <td><span class="pill ${g("LAW") ? "O" : "X"}">${g("LAW") ? "O" : "X"}</span></td></tr>`;
+  }).join("");
+  $("#p-detect").appendChild(h(`<div style="margin-top:10px">
+    <table><thead><tr><th>오류 유형</th><th>통계</th><th>지구과학 법칙</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><th>탐지율</th><th>${f2(cmp.STAT.detectionRate)}</th><th>${f2(cmp.LAW.detectionRate)}</th></tr></tfoot></table>
+    <div class="note ok">고지자기 오류는 대부분 <b>관계·범위·속도</b> 위배라, 값 하나만 보는 통계는 거의 못 잡고(≈${f2(cmp.STAT.detectionRate)}) GAD·판속도 규칙이 잡는다(${f2(cmp.LAW.detectionRate)}).</div>
+  </div>`));
+}
+function drawPaleoInject() {
+  const { data } = injectPaleoError(PALEO_RAW, paleoErr, SEED);
+  const rec = reconstruct(data);
+  const law = validatePaleoLaw(data);
+  const byId = (id) => law.filter((x) => x.id === id);
+  const rows = rec.map((r) => {
+    const fs = byId(r.id);
+    const badge = fs.length ? `<span class="pill ${fs.some((x) => x.severity === "ERROR") ? "err" : "warn"}">${fs[0].rule}</span>` : `<span class="pill pass">PASS</span>`;
+    return `<tr><td class="num">${r.age_ma}</td><td class="num">${r.inclination ?? "–"}</td><td class="num">${r.paleolat != null ? r.paleolat.toFixed(1) : "–"}</td><td class="num">${r.velocity_cm_yr ?? "–"}</td><td>${badge}</td></tr>`;
+  }).join("");
+  const msgs = [...new Set(law.filter((x) => x.msg).map((x) => `[${x.severity}] ${x.msg}`))].slice(0, 5);
+  const out = $("#p-inject-out"); out.innerHTML = "";
+  out.appendChild(h(`<div class="grid c2" style="align-items:start">
+    <table><thead><tr><th class="num">연대</th><th class="num">복각</th><th class="num">위도</th><th class="num">속도</th><th>검증</th></tr></thead><tbody>${rows}</tbody></table>
+    <div>${msgs.length ? msgs.map((m) => `<div class="note ${m.includes("ERROR") ? "warn" : ""}">${m}</div>`).join("") : `<div class="note ok">법칙 규칙 지적 없음.</div>`}</div>
+  </div>`));
+}
+
+// ===========================================================================
+// 대시보드 · 재현성
+// ===========================================================================
+function renderDashboard() {
+  const g = detectGeoid(SEED);
+  const sv = compareValidators(SOUNDING_RAW, {}, SEED);
+  const pv = comparePaleo(PALEO_RAW, {}, SEED);
+  const el = $("#dashboard"); el.innerHTML = "";
+
+  // 종합 탐지율 막대
+  const groups = [
+    { label: "지오이드(A)", values: [{ name: "통계", value: g.stat / g.total, color: C.stat }, { name: "지식", value: g.know / g.total, color: C.law }] },
+    { label: "단열선도(B)", values: [{ name: "V1", value: sv.V1.detectionRate, color: C.v1 }, { name: "V2", value: sv.V2.detectionRate, color: C.v2 }, { name: "V3", value: sv.V3.detectionRate, color: C.v3 }] },
+    { label: "고지자기(C)", values: [{ name: "통계", value: pv.STAT.detectionRate, color: C.stat }, { name: "법칙", value: pv.LAW.detectionRate, color: C.law }] },
+  ];
+
+  // PASS/WARNING/ERROR 집계 (사례 B 전 오류유형 주입 findings 합산)
+  let pass = 0, warn = 0, err = 0;
+  for (const t of SOUNDING_ERROR_TYPES) {
+    const { data } = injectSoundingError(SOUNDING_RAW, t.key, SEED);
+    const fs = validateV3(data);
+    err += fs.filter((x) => x.severity === "ERROR").length;
+    warn += fs.filter((x) => x.severity === "WARNING").length;
+  }
+  pass = SOUNDING_RAW.length * SOUNDING_ERROR_TYPES.length - err - warn;
+
+  el.appendChild(h(`<div>
+    <h2 class="sec">대시보드 · 검증 로그 · 재현성</h2>
+    <div class="grid c4">
+      <div class="stat"><div class="k">PASS</div><div class="v" style="color:var(--ok)">${pass}</div></div>
+      <div class="stat"><div class="k">WARNING</div><div class="v" style="color:var(--warn)">${warn}</div></div>
+      <div class="stat"><div class="k">ERROR</div><div class="v" style="color:var(--err)">${err}</div></div>
+      <div class="stat"><div class="k">난수 시드</div><div class="v">${SEED}</div></div>
+    </div>
+    <div class="card"><h3>사례별 검증 방식 탐지율 비교</h3>
+      ${groupedBarSVG(groups, { title: "탐지율 (1.0 = 전량 탐지)", ylab: "탐지율", h: 320, w: 640 })}
+      ${legendChips([{ name: "통계/형식", color: C.stat }, { name: "물리·지식", color: C.law }, { name: "통합", color: C.v3 }])}
+      <div class="note">세 사례 모두 <b>지구과학 법칙·통합 검증이 통계 단독보다 높은 탐지율</b>을 보인다.</div>
+    </div>
+    <div class="grid c2" style="align-items:start">
+      <div class="card"><h3>규칙 버전 관리 (V1→V2→V3)</h3>
+        <table><thead><tr><th>버전</th><th class="num">단열선도 탐지율</th><th style="text-align:left">변경 이유</th></tr></thead>
+        <tbody>
+          <tr><td>V1</td><td class="num">${f2(sv.V1.detectionRate)}</td><td style="text-align:left">형식·통계만(초기)</td></tr>
+          <tr><td>V2</td><td class="num">${f2(sv.V2.detectionRate)}</td><td style="text-align:left">물리법칙 도입. 급변을 ERROR로 처리해 역전층 오탐 문제 발견</td></tr>
+          <tr class="best"><td>V3</td><td class="num">${f2(sv.V3.detectionRate)}</td><td style="text-align:left">급변은 WARNING로 강등(역전층 보존)+형식·통계 통합</td></tr>
+        </tbody></table>
+        <div class="note warn">V2 개발 중 <b>정상 역전층을 오류로 오판</b>하는 실패를 발견 → 급격한 기온변화는 ERROR가 아닌 <b>검토(WARNING)</b>로 강등하여 V3로 개선.</div>
+      </div>
+      <div class="card"><h3>검증 로그 (logs/validation_log.csv 예시)</h3>
+        <table><thead><tr><th>run</th><th>자료</th><th>위치</th><th>규칙</th><th>심각도</th></tr></thead>
+        <tbody id="log-body"></tbody></table>
+      </div>
+    </div>
+    <div class="card"><h3>재현성 확인</h3>
+      <p class="small">같은 시드로 파이프라인을 두 번 실행해 결과가 <b>비트 단위로 동일</b>한지 확인한다. 원본은 수정하지 않고, 오류 주입 위치·검증 기준·난수 시드를 기록한다.</p>
+      <div class="controls"><button class="act" id="repro-run">재현 실행 (시드 ${SEED})</button>
+      <button class="ghost act" id="repro-run2">다른 시드(9001)로 실행</button></div>
+      <pre id="repro-out">대기 중… 버튼을 누르세요.</pre>
+    </div>
+  </div>`));
+
+  // 로그 채우기
+  const logRows = [];
+  for (const t of SOUNDING_ERROR_TYPES.slice(0, 4)) {
+    const { data } = injectSoundingError(SOUNDING_RAW, t.key, SEED);
+    validateV3(data).slice(0, 1).forEach((x) => logRows.push(`<tr><td>001</td><td>단열선도</td><td>${x.level}층</td><td>${x.rule}</td><td><span class="pill ${x.severity === "ERROR" ? "err" : "warn"}">${x.severity}</span></td></tr>`));
+  }
+  g.findings.slice(0, 3).forEach((x) => logRows.push(`<tr><td>002</td><td>지오이드</td><td>id ${x.id}</td><td>${x.rule}</td><td><span class="pill ${x.severity === "ERROR" ? "err" : "warn"}">${x.severity}</span></td></tr>`));
+  $("#log-body").innerHTML = logRows.join("");
+
+  const runRepro = (seed) => {
+    const a = summarize(seed), b = summarize(seed);
+    const same = JSON.stringify(a) === JSON.stringify(b);
+    $("#repro-out").textContent =
+`실행 시드: ${seed}
+── 1회차 ─────────────────────────
+지오이드 2차 MAE(공간CV) : ${a.geoidSp}
+단열선도 V3 탐지율        : ${a.sV3}
+고지자기 법칙 탐지율      : ${a.pLaw}
+── 2회차 ─────────────────────────
+지오이드 2차 MAE(공간CV) : ${b.geoidSp}
+단열선도 V3 탐지율        : ${b.sV3}
+고지자기 법칙 탐지율      : ${b.pLaw}
+──────────────────────────────────
+동일 결과 재현: ${same ? "✅ 완전히 동일 (재현 성공)" : "❌ 불일치"}`;
+  };
+  $("#repro-run").addEventListener("click", () => runRepro(SEED));
+  $("#repro-run2").addEventListener("click", () => runRepro(9001));
+}
+function summarize(seed) {
+  const cmp = compareModels(GEOID_RAW, seed);
+  const sv = compareValidators(SOUNDING_RAW, {}, seed);
+  const pv = comparePaleo(PALEO_RAW, {}, seed);
+  return { geoidSp: f3(cmp[2].spMAE), sV3: f2(sv.V3.detectionRate), pLaw: f2(pv.LAW.detectionRate) };
+}
+
+// --- 부팅 ------------------------------------------------------------------
+renderOverview(); renderGeoid(); renderSounding(); renderPaleo(); renderDashboard();
+
+
+</script>
+</body>
+</html>
